@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-k5ebDWUwxKF4D+cDwzrEtYDjbWxDRdiv2/ELQ1OXK5I=' 'sha256-l8/xU8l2XyW1uvtpOPMyOfuY8yEXWeGqVv+aUYbIFkk=' 'sha256-YLhJ6C6YAoZzUj6QPOpYjlAIz+7eNB/ahxF+8xh9rNY=' 'sha256-GV1aHc0rzkEefu6QOgEOFFOyoh7etEl4JaZASYA/yj8='; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; manifest-src 'self'; worker-src 'self'; frame-src blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-k5ebDWUwxKF4D+cDwzrEtYDjbWxDRdiv2/ELQ1OXK5I=' 'sha256-l8/xU8l2XyW1uvtpOPMyOfuY8yEXWeGqVv+aUYbIFkk=' 'sha256-YLhJ6C6YAoZzUj6QPOpYjlAIz+7eNB/ahxF+8xh9rNY=' 'sha256-U+BLlwBGjJKxvEgEA8v3uFUTPQ99O+EPtXLtNo5n0IY='; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; manifest-src 'self'; worker-src 'self'; frame-src blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1c1f86">
 <meta name="color-scheme" content="light dark">
@@ -2877,8 +2877,8 @@ const MESES = ['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV'
 const MESES_L = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const MAX_FRENTES = 6;
 const APP_KEY = 'fcsa-fichas';
-const APP_VERSION = '2026.11.25-1039';
-const APP_VER = '1.23';   // versión corta visible (tools/publicar.mjs la sube +0.01 en cada publicación)
+const APP_VERSION = '2026.12.03-1031';
+const APP_VER = '1.24';   // versión corta visible (tools/publicar.mjs la sube +0.01 en cada publicación)
 
 const $ = (s, el = document) => el.querySelector(s);
 const behav = () => (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');   // desplazamiento animado solo si el usuario lo admite
@@ -5104,30 +5104,36 @@ function datosInd(pid, per) {
 
 /* Gráfico de tendencia (SVG, también se usa en el PDF) */
 function trendSVG(d, W = 960, H = 320, P = TREND_LIGHT) {
-  const L = 48, R = 18, T = 18, B = 46, w = W - L - R, h = H - T - B;
+  const L = 48, R = 76, T = 22, B = 46, w = W - L - R, h = H - T - B;   // R: margen para la etiqueta de la meta, fuera del área de puntos
   const serie = d.mensual;
   if (!serie.length) return '';
   const vals = serie.map(x => x.v).filter(v => v != null);
   const minV = vals.length ? Math.min(...vals) : 1;
-  const y0 = Math.max(0, Math.min(60, Math.floor((minV * 100 - 5) / 10) * 10));
+  const y0 = Math.max(0, Math.min(70, Math.floor((minV * 100 - 5) / 10) * 10));
   const Y = v => T + h - (v * 100 - y0) / (100 - y0) * h;
-  const n = serie.length, PADX = 36, X = i => L + (n === 1 ? w / 2 : PADX + i * (w - 2 * PADX) / (n - 1));
+  // Eje X por calendario: cada mes del período ocupa su lugar, así se ven los meses sin ficha
+  const meses = d.meses && d.meses.length ? d.meses : serie.map(x => x.mes), n = meses.length, PADX = 24;
+  const X = i => L + (n === 1 ? w / 2 : PADX + i * (w - 2 * PADX) / (n - 1)), XM = m => X(meses.indexOf(m));
   const band = (a, b, c) => { const ya = Y(Math.max(a, y0 / 100)), yb = Y(b); return yb < ya ? `<rect x="${L}" y="${yb}" width="${w}" height="${ya - yb}" fill="${c}"/>` : ''; };
   let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Tendencia del cumplimiento mensual" font-family="Helvetica, Arial, sans-serif">`;
   s += `<rect x="0" y="0" width="${W}" height="${H}" fill="${P.bg}"/>`;
   s += band(0.9, 1, P.okBg) + band(0.8, 0.9, P.warnBg) + (y0 < 80 ? band(y0 / 100, 0.8, P.badBg) : '');
   for (let g = y0; g <= 100; g += 10) s += `<line x1="${L}" x2="${L + w}" y1="${Y(g / 100)}" y2="${Y(g / 100)}" stroke="${P.grid}" stroke-width="1"/><text x="${L - 8}" y="${Y(g / 100) + 4}" font-size="12" text-anchor="end" fill="${P.axis}">${g}%</text>`;
-  s += `<line x1="${L}" x2="${L + w}" y1="${Y(0.9)}" y2="${Y(0.9)}" stroke="${P.meta}" stroke-width="1.6" stroke-dasharray="6 5"/><text x="${L + w}" y="${Y(0.9) - 6}" font-size="12" text-anchor="end" fill="${P.meta}" font-weight="700">Meta 90 %</text>`;
-  const pts = serie.map((x, i) => x.v == null ? null : [X(i), Y(x.v)]).filter(Boolean);
-  if (pts.length > 1) s += `<polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="${P.line}" stroke-width="2.5" stroke-linejoin="round"/>`;
-  const step = Math.ceil(n / 14);
+  s += `<line x1="${L}" x2="${L + w}" y1="${Y(0.9)}" y2="${Y(0.9)}" stroke="${P.meta}" stroke-width="1.6" stroke-dasharray="6 5"/><text x="${L + w + 8}" y="${Y(0.9) + 4}" font-size="12" fill="${P.meta}" font-weight="700">Meta 90 %</text>`;
+  // Línea continua entre meses seguidos; punteada y tenue donde hay meses sin ficha en medio
+  const pts = serie.filter(x => x.v != null).map(x => ({ i: meses.indexOf(x.mes), x: XM(x.mes), y: Y(x.v) }));
+  for (let k = 1; k < pts.length; k++) { const a = pts[k - 1], b = pts[k], salto = b.i - a.i > 1;
+    s += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${P.line}" stroke-width="${salto ? 1.5 : 2.5}" stroke-linecap="round"${salto ? ' stroke-dasharray="2 5" opacity=".55"' : ''}/>`; }
+  const step = Math.ceil(n / 14), conFicha = new Set(serie.map(x => x.mes));
+  meses.forEach((m, i) => { if (i % step === 0 || i === n - 1) s += `<text x="${X(i)}" y="${T + h + 20}" font-size="12" text-anchor="middle" fill="${P.axis}"${conFicha.has(m) ? ' font-weight="700"' : ' opacity=".55"'}>${esc(mesLbl(m))}</text>`; });
   const fake = { projectId: d.p.id };
-  serie.forEach((x, i) => {
-    if (i % step === 0 || i === n - 1) s += `<text x="${X(i)}" y="${T + h + 20}" font-size="12" text-anchor="middle" fill="${P.axis}">${esc(x.lbl)}${x.fichas.length > 1 ? ` (${x.fichas.length})` : ''}</text>`;
+  serie.forEach(x => {
+    if (x.fichas.length > 1) s += `<text x="${XM(x.mes)}" y="${T + h + 34}" font-size="10" text-anchor="middle" fill="${P.axis}">${x.fichas.length} fichas</text>`;
     if (x.v == null) return;
-    const lv = nivelMes(x.v);
-    s += `<circle data-mes="${x.mes}" cx="${X(i)}" cy="${Y(x.v)}" r="7" fill="${P[lv.k]}" stroke="${P.ring}" stroke-width="2"><title>${esc(x.lbl)}: ${pctP(fake, x.v)} · ${lv.t} · ${x.fichas.length} ficha${x.fichas.length === 1 ? '' : 's'}</title></circle>`;
-    s += `<text x="${X(i)}" y="${Y(x.v) - 12}" font-size="12" font-weight="700" text-anchor="middle" fill="${P.label}">${esc(pctP(fake, x.v))}</text>`;
+    const lv = nivelMes(x.v), cx = XM(x.mes);
+    s += `<circle data-mes="${x.mes}" cx="${cx}" cy="${Y(x.v)}" r="7" fill="${P[lv.k]}" stroke="${P.ring}" stroke-width="2"><title>${esc(x.lbl)}: ${pctP(fake, x.v)} · ${lv.t} · ${x.fichas.length} ficha${x.fichas.length === 1 ? '' : 's'}</title></circle>`;
+    const ly = Math.abs(Y(x.v) - 12 - Y(0.9)) < 9 && x.v < 0.9 ? Y(x.v) + 22 : Y(x.v) - 12;   // etiqueta debajo del punto si caería sobre la línea de meta
+    s += `<text x="${cx}" y="${ly}" font-size="12" font-weight="700" text-anchor="middle" fill="${P.label}">${esc(pctP(fake, x.v))}</text>`;
   });
   return s + '</svg>';
 }
@@ -5216,129 +5222,157 @@ function svgPng(svg, w, h, scale = 2) {
 }
 async function pdfInd(d) {
   const { jsPDF } = window.jspdf, p = d.p, fake = { projectId: p.id }, pc = v => pctP(fake, v);
-  const PW = 792, PH = 612, M = 36, W = PW - 2 * M, BOT = PH - 40;
+  const PW = 792, PH = 612, M = 36, W = PW - 2 * M, BOT = PH - 40, AZUL = [28, 31, 134];
   const doc = new jsPDF({ unit: 'pt', format: 'letter', orientation: 'landscape', compress: true });
   doc.setProperties({ title: `Indicadores ${p.nombre}`, creator: 'Vigía - Desarrollada por Ricardo Espino G.' });
   const font = (st, sz) => { doc.setFont('helvetica', st); doc.setFontSize(sz); };
   const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const pl = (n, s, p2 = s + 's') => `${n} ${n === 1 ? s : p2}`;
+  // Nombres del catálogo en mayúsculas → "10.1.9 Plan de manejo de obras en cauce" (los catálogos no traen siglas en los nombres de programa)
+  const corto = s => { const m = String(s).match(/^(\d+(?:\.\d+)*)\.?\s*\.?\s*(.*)$/), n = m ? m[1] : '', t = (m ? m[2] : String(s)).toLocaleLowerCase('es'); return (n ? n + ' ' : '') + t.charAt(0).toLocaleUpperCase('es') + t.slice(1); };
+  const lineas = (t, w, st, sz) => { font(st, sz); return doc.splitTextToSize(pdfTxt(t), w); };
   let y = M;
   const header = first => {
     y = M;
     if (first) {
       doc.addImage(LOGO, 'PNG', M, y, 54, 40);
-      font('bold', 15); doc.setTextColor(28, 31, 134); doc.text(pdfTxt(`Indicadores de cumplimiento ambiental – ${p.nombre}`), M + 66, y + 15);
-      doc.setTextColor(60); font('normal', 9);
+      font('bold', 16); doc.setTextColor(...AZUL); doc.text(pdfTxt(`Indicadores de cumplimiento ambiental – ${p.nombre}`), M + 66, y + 15);
+      doc.setTextColor(70); font('normal', 9);
       const contr = d.ultima ? d.ultima.I.contratista : (p.contratistas[0] || '');
       doc.text(pdfTxt(`${p.codigo} FCSA ${p.nombre} · Contratista: ${contr}`), M + 66, y + 29);
       doc.text(pdfTxt(`Período: ${d.per.txt} · Generado el ${fechaCorta(ym(new Date()) + '-' + String(new Date().getDate()).padStart(2, '0'))}`), M + 66, y + 41);
       doc.setTextColor(0); y += 56;
-    } else { font('bold', 11); doc.setTextColor(28, 31, 134); doc.text(pdfTxt(`Indicadores – ${p.nombre} · ${d.per.txt}`), M, y + 10); doc.setTextColor(0); y += 24; }
+    } else { font('bold', 9); doc.setTextColor(110); doc.text(pdfTxt(`Indicadores – ${p.nombre} · ${d.per.txt}`), M, y + 8); doc.setTextColor(0); y += 22; }
   };
   const nueva = () => { doc.addPage('letter', 'landscape'); header(false); };
   const need = h => { if (y + h > BOT) nueva(); };
-  const chip = (v, x, yy, mes) => { const n = mes ? nivelMes(v) : nivel(v); if (!n) return; font('bold', 7.5); const tw = doc.getTextWidth(n.t) + 10; doc.setFillColor(...rgb(LV[n.k + 'Bg'])); doc.roundedRect(x, yy - 8, tw, 11, 5, 5, 'F'); doc.setTextColor(...rgb(LV[n.k])); doc.text(n.t, x + 5, yy); doc.setTextColor(0); return tw; };
+  // Título de sección; "despues" = alto mínimo de lo que sigue, para que el título no quede solo al pie de la página
+  const titulo = (t, sub, despues = 40) => {
+    need((sub ? 34 : 22) + despues);
+    font('bold', 13); doc.setTextColor(...AZUL); doc.text(pdfTxt(t), M, y + 11); y += 17;
+    if (sub) { font('normal', 8.5); doc.setTextColor(90); lineas(sub, W, 'normal', 8.5).forEach(l => { doc.text(l, M, y + 8); y += 11; }); }
+    doc.setTextColor(0); y += 6;
+  };
+  const chipT = (t, k, x, yy, sz = 7.5) => { font('bold', sz); const tw = doc.getTextWidth(pdfTxt(t)) + 10; doc.setFillColor(...rgb(LV[k + 'Bg'])); doc.roundedRect(x, yy - sz - 0.5, tw, sz + 3.5, 5, 5, 'F'); doc.setTextColor(...rgb(LV[k])); doc.text(pdfTxt(t), x + 5, yy); doc.setTextColor(0); return tw; };
+  const chip = (v, x, yy, mes) => { const n = mes ? nivelMes(v) : nivel(v); return n ? chipT(n.t, n.k, x, yy) : 0; };
+  const um = d.ultimoMes, cons = d.rec.filter(r => r.racha >= 2);
+  const bajo = d.ranking.filter(r => r.v != null && r.v < 0.8), alerta = d.ranking.filter(r => r.v != null && r.v >= 0.8 && r.v < 0.9);
+  const lista = rs => rs.map(r => `${corto(r.nombre)} (${pc(r.v)})`).join('; ');
+
+  /* ---- Página 1: resumen ---- */
   header(true);
-  // Criterio
-  font('normal', 8.5); doc.splitTextToSize(pdfTxt('Cumplimiento mensual: Satisfactorio ≥ 90 % · Requiere plan de acción 80–89 % · Incumplimiento mayor < 80 %. Fichas y programas: Cumple / En alerta / No cumple, mismos límites. Solo fichas completas.'), W).forEach(l => { doc.text(l, M, y); y += 11; });
-  doc.setTextColor(90); doc.text(pdfTxt(PA03_CITA + '.'), M, y); doc.setTextColor(0); y += 14;
-  if (d.inc.length) { doc.setTextColor(150, 90, 0); doc.text(pdfTxt(`${d.inc.length} ficha(s) incompleta(s) del período no se incluyen.`), M, y); doc.setTextColor(0); y += 14; }
-  // KPIs
-  const kw = (W - 3 * 10) / 4, kh = 48;
-  const um = d.ultimoMes;
-  const kpis = [['Fichas', String(d.insp.length), null, `${d.mensual.length} ${d.mensual.length === 1 ? 'mes' : 'meses'}`], ['Promedio del período', pc(d.promedio), d.promedio, ''],
-    ['Último mes', um ? pc(um.v) : '—', um ? um.v : null, um ? `${um.lbl} · ${um.fichas.length} ficha(s)` : ''],
-    ['Medidas recurrentes', String(d.rec.length), null, `${d.rec.filter(r => r.racha >= 2).length} consecutivas`]];
-  kpis.forEach(([l, v, lv, sub], i) => {
-    const x = M + i * (kw + 10);
-    doc.setDrawColor(210); doc.setLineWidth(0.6); doc.roundedRect(x, y, kw, kh, 6, 6, 'S');
-    font('normal', 8); doc.setTextColor(90); doc.text(pdfTxt(l), x + 10, y + 14); doc.setTextColor(0);
-    font('bold', 18); doc.text(pdfTxt(v), x + 10, y + 36);
-    const vw = doc.getTextWidth(pdfTxt(v));
-    if (lv != null) chip(lv, x + 18 + vw, y + 34, true);
-    if (sub) { font('normal', 8); doc.setTextColor(90); doc.text(pdfTxt(sub), x + kw - 10, y + 14, { align: 'right' }); doc.setTextColor(0); }
-  });
-  y += kh + 18;
-  // Tendencia
-  font('bold', 11); doc.text('Cumplimiento mensual', M, y); y += 6;
-  const th = Math.min(250, BOT - y);
-  const png = await svgPng(trendSVG(d, 960, 320), 960, 320);
-  doc.addImage(png, 'PNG', M, y, th * 3, th); y += th + 10;
-  // Tabla del cumplimiento mensual
+  if (d.inc.length) { font('normal', 8.5); doc.setTextColor(150, 90, 0); doc.text(pdfTxt(`${pl(d.inc.length, 'ficha incompleta', 'fichas incompletas')} del período no ${d.inc.length === 1 ? 'se incluye' : 'se incluyen'}.`), M, y); doc.setTextColor(0); y += 12; }
+  // Tarjetas
+  const kw = (W - 2 * 12) / 3, kh = 50;
+  [['Último mes con ficha', um ? pc(um.v) : '—', um ? um.v : null, um ? `${um.lbl} · ${pl(um.fichas.length, 'ficha')}` : ''],
+   ['Promedio del período', pc(d.promedio), d.promedio, `${pl(d.mensual.length, 'mes', 'meses')} · ${pl(d.insp.length, 'ficha')}`],
+   ['Medidas que se repiten', String(d.rec.length), null, cons.length ? `${cons.length} en inspecciones seguidas` : 'ninguna en inspecciones seguidas']]
+    .forEach(([l, v, lv, sub], i) => {
+      const x = M + i * (kw + 12);
+      doc.setDrawColor(210); doc.setLineWidth(0.6); doc.roundedRect(x, y, kw, kh, 6, 6, 'S');
+      font('normal', 8.5); doc.setTextColor(90); doc.text(pdfTxt(l), x + 12, y + 15);
+      font('normal', 8); doc.text(pdfTxt(sub), x + kw - 12, y + 15, { align: 'right' }); doc.setTextColor(0);
+      font('bold', 20); doc.text(pdfTxt(v), x + 12, y + 39);
+      if (lv != null) chip(lv, x + 20 + doc.getTextWidth(pdfTxt(v)), y + 37, true);
+    });
+  y += kh + 14;
+  // Resumen en palabras
+  const frases = [];
+  if (um) frases.push(`Último mes con ficha (${um.lbl}): ${pc(um.v)}, ${nivelMes(um.v).t.toLowerCase()}.`);
+  frases.push(`Promedio del período: ${pc(d.promedio)}, con ${pl(d.insp.length, 'ficha')} en ${pl(d.mensual.length, 'mes', 'meses')}.`);
+  frases.push(bajo.length ? `No cumplen (menos de 80 %): ${lista(bajo)}.` : 'Ningún programa está por debajo de 80 %.');
+  if (alerta.length) frases.push(`En alerta (80 a 89 %): ${lista(alerta)}.`);
+  if (d.rec.length) { const top = [...d.rec].sort((a, b) => b.veces - a.veces)[0]; frases.push(`${pl(d.rec.length, 'medida tuvo', 'medidas tuvieron')} "No" en 2 o más inspecciones. La que más se repite: ${corto(top.m.prog)}, medida ${top.m.num} (${top.veces} inspecciones).`); }
+  else frases.push('Ninguna medida tuvo "No" en más de una inspección.');
+  const fl = frases.map(f => lineas(f, W - 40, 'normal', 9.5)), rh = fl.reduce((a, l) => a + l.length, 0) * 12.5 + 30;
+  doc.setFillColor(244, 246, 251); doc.roundedRect(M, y, W, rh, 6, 6, 'F');
+  font('bold', 10.5); doc.setTextColor(...AZUL); doc.text('Resumen', M + 14, y + 16); doc.setTextColor(30);
+  let yy = y + 31; font('normal', 9.5);
+  fl.forEach(ls => { doc.text('•', M + 16, yy); ls.forEach(l => { doc.text(l, M + 26, yy); yy += 12.5; }); });
+  doc.setTextColor(0); y += rh + 14;
+  // Gráfica
+  font('bold', 13); doc.setTextColor(...AZUL); doc.text('Cumplimiento mensual', M, y + 11); doc.setTextColor(0);
+  let lx = M + 160; [['Satisfactorio: 90 % o más', 'ok'], ['Requiere plan de acción: 80 a 89 %', 'warn'], ['Incumplimiento mayor: menos de 80 %', 'bad']].forEach(([t, k]) => { lx += chipT(t, k, lx, y + 10) + 6; });
+  y += 18;
+  const th = Math.max(150, Math.min(W / 3, BOT - y - 14)), png = await svgPng(trendSVG(d, 960, 320), 960, 320);
+  doc.addImage(png, 'PNG', M, y, th * 3, th); y += th + 4;
+  font('normal', 7.5); doc.setTextColor(110); doc.text(pdfTxt(`Promedio de las fichas completas de cada mes; los meses en gris no tienen ficha. ${PA03_CITA}.`), M, y + 8); doc.setTextColor(0);
+
+  /* ---- Página 2: dónde actuar ---- */
   nueva();
-  font('bold', 11); doc.text(pdfTxt('Cumplimiento mensual por mes'), M, y); y += 8;
-  const mc = [[0, 70, 'Mes'], [70, 330, 'Fichas del mes'], [400, 110, 'Cumplimiento mensual'], [510, W - 510, 'Semáforo']];
-  const mHead = () => { doc.setFillColor(217, 225, 242); doc.rect(M, y, W, 15, 'F'); font('bold', 7.5); mc.forEach(([x, w, t]) => doc.text(pdfTxt(t), M + x + 4, y + 10.5)); y += 15; };
+  titulo('Programas, del menor al mayor cumplimiento', 'Promedio del período. La marca vertical en cada barra es la meta de 90 %.');
+  const bx = M + 340, bw = 250;
+  d.ranking.forEach(r => {
+    const L = lineas(corto(r.nombre), 325, 'normal', 8.5), h = Math.max(18, L.length * 10 + 8);
+    need(h);
+    font('normal', 8.5); L.forEach((l, i) => doc.text(l, M, y + 12 + i * 10));
+    const by = y + h / 2 - 4;
+    doc.setFillColor(236, 238, 243); doc.roundedRect(bx, by, bw, 8, 2, 2, 'F');
+    if (r.v != null) {
+      const n = nivel(r.v); doc.setFillColor(...rgb(LV[n.k])); doc.roundedRect(bx, by, Math.max(3, bw * r.v), 8, 2, 2, 'F');
+      doc.setDrawColor(60); doc.setLineWidth(0.8); doc.line(bx + bw * 0.9, by - 2, bx + bw * 0.9, by + 10);
+      font('bold', 9); doc.text(pc(r.v), bx + bw + 10, by + 7.5); chip(r.v, bx + bw + 48, by + 7.5);
+    } else { font('normal', 8); doc.setTextColor(110); doc.text('Sin datos (todo N/A)', bx + bw + 10, by + 7.5); doc.setTextColor(0); }
+    doc.setDrawColor(232); doc.setLineWidth(0.4); doc.line(M, y + h, M + W, y + h);
+    y += h;
+  });
+  y += 16;
+  titulo('Medidas que se repiten', 'Medidas con "No" en 2 o más inspecciones del período. Primero las que fallaron en inspecciones seguidas.', 50);
+  if (!d.rec.length) { font('normal', 9.5); doc.text(pdfTxt('No hay medidas que se repitan en el período.'), M, y + 10); y += 20; }
+  d.rec.forEach(r => {
+    const a = lineas(r.m.texto, W - 56, 'normal', 8.5), b = lineas('Falló en: ' + r.occ.map(o => `${o.lbl} (${o.fs.join(', ')})`).join(' · '), W - 56, 'normal', 8);
+    const h = Math.max(44, 16 + a.length * 10.5 + b.length * 10 + 10);
+    need(h);
+    doc.setFillColor(...rgb(LV[r.racha >= 2 ? 'badBg' : 'warnBg'])); doc.roundedRect(M, y + 4, 40, 34, 5, 5, 'F');
+    doc.setTextColor(...rgb(LV[r.racha >= 2 ? 'bad' : 'warn'])); font('bold', 15); doc.text(String(r.veces), M + 20, y + 21, { align: 'center' }); font('normal', 7); doc.text('veces', M + 20, y + 31, { align: 'center' }); doc.setTextColor(0);
+    const x0 = M + 54, t1 = `${corto(r.m.prog)} · medida ${r.m.num}`;
+    font('bold', 9); doc.text(pdfTxt(t1), x0, y + 13);
+    let tx = x0 + doc.getTextWidth(pdfTxt(t1)) + 8;
+    if (r.ultimaSigue) tx += chipT('Sigue en la última ficha', 'bad', tx, y + 13) + 5;
+    if (r.racha >= 2) chipT(`${r.racha} inspecciones seguidas`, 'warn', tx, y + 13);
+    let ly = y + 26; font('normal', 8.5); doc.setTextColor(40); a.forEach(l => { doc.text(l, x0, ly); ly += 10.5; });
+    font('normal', 8); doc.setTextColor(100); b.forEach(l => { doc.text(l, x0, ly); ly += 10; }); doc.setTextColor(0);
+    doc.setDrawColor(232); doc.setLineWidth(0.4); doc.line(M, y + h, M + W, y + h);
+    y += h;
+  });
+
+  /* ---- Anexo: tablas ---- */
+  nueva();
+  titulo('Anexo: cumplimiento de cada mes', null, 50);
+  const mc = [[0, 80, 'Mes'], [80, 100, 'Cumplimiento'], [180, 170, 'Semáforo'], [350, W - 350, 'Fichas del mes (fecha: cumplimiento)']];
+  const mHead = () => { doc.setFillColor(217, 225, 242); doc.rect(M, y, W, 16, 'F'); font('bold', 8); mc.forEach(([x, , t]) => doc.text(pdfTxt(t), M + x + 6, y + 11)); y += 16; };
   mHead();
   d.mensual.forEach(x => {
-    font('normal', 7.5); const fl = doc.splitTextToSize(pdfTxt(x.fichas.map(f => `${fechaCorta(f.fecha)}: ${pc(f.total)}`).join(' · ')), 320);
-    const h = Math.max(16, fl.length * 9 + 6);
+    const fl2 = lineas(x.fichas.map(f => `${fechaCorta(f.fecha)}: ${pc(f.total)}`).join(' · '), W - 362, 'normal', 8), h = Math.max(18, fl2.length * 10 + 8);
     if (y + h > BOT) { nueva(); mHead(); }
-    doc.setDrawColor(215); doc.setLineWidth(0.4); doc.rect(M, y, W, h, 'S');
-    font('bold', 8); doc.text(pdfTxt(x.lbl), M + 4, y + 11);
-    font('normal', 7.5); fl.forEach((l, i) => doc.text(l, M + 74, y + 11 + i * 9));
-    const n = nivelMes(x.v); if (n) { font('bold', 8.5); doc.setTextColor(...rgb(LV[n.k])); doc.text(pc(x.v), M + 404, y + 11); doc.setTextColor(0); chip(x.v, M + 514, y + 11, true); }
+    doc.setDrawColor(215); doc.setLineWidth(0.4); doc.line(M, y + h, M + W, y + h);
+    font('bold', 9); doc.text(pdfTxt(x.lbl), M + 6, y + 12);
+    font('normal', 8); fl2.forEach((l, i) => doc.text(l, M + 356, y + 12 + i * 10));
+    const n = nivelMes(x.v); if (n) { font('bold', 9); doc.setTextColor(...rgb(LV[n.k])); doc.text(pc(x.v), M + 86, y + 12); doc.setTextColor(0); chip(x.v, M + 186, y + 12, true); }
     y += h;
   });
-  y += 18;
-  // Mapa programa × mes
-  need(80);
-  font('bold', 11); doc.text(pdfTxt('Cumplimiento por programa y mes'), M, y); y += 8;
-  const c0 = 250, cw = (W - c0) / d.meses.length, RH0 = 16;
-  const mapHead = () => { doc.setFillColor(217, 225, 242); doc.rect(M, y, W, RH0, 'F'); font('bold', 7.5); doc.text('Programa', M + 4, y + 11); d.meses.forEach((m, i) => doc.text(mesLbl(m), M + c0 + i * cw + cw / 2, y + 11, { align: 'center' })); y += RH0; };
+  y += 20;
+  // Mapa programa × mes, solo con los meses que tienen ficha
+  const cols = d.meses.map((m, i) => i).filter(i => d.mensual.some(x => x.mes === d.meses[i]));
+  titulo('Anexo: cumplimiento por programa y mes', 'Solo los meses con ficha. N/A: todas las medidas del programa fueron N/A. *: promedio de 2 o más fichas del mes.', 60);
+  const c0 = Math.max(300, W - cols.length * 72), cw = (W - c0) / cols.length;
+  const mapHead = () => { doc.setFillColor(217, 225, 242); doc.rect(M, y, W, 16, 'F'); font('bold', 8); doc.text('Programa', M + 6, y + 11); cols.forEach((mi, j) => doc.text(mesLbl(d.meses[mi]), M + c0 + j * cw + cw / 2, y + 11, { align: 'center' })); y += 16; };
   mapHead();
   p.programas.forEach((pr, pi) => {
-    font('normal', 7.2); const L = doc.splitTextToSize(pdfTxt(pr.nombre), c0 - 8); const h = Math.max(16, L.length * 8.6 + 6);
+    const L = lineas(corto(pr.nombre), c0 - 12, 'normal', 8), h = Math.max(18, L.length * 9.5 + 8);
     if (y + h > BOT) { nueva(); mapHead(); }
-    doc.setDrawColor(215); doc.setLineWidth(0.4); doc.rect(M, y, W, h, 'S');
-    font('normal', 7.2); L.forEach((l, i) => doc.text(l, M + 4, y + h / 2 - (L.length - 1) * 4.3 + 2.5 + i * 8.6));
-    d.mapa[pi].forEach((c, i) => {
-      const x = M + c0 + i * cw;
-      doc.line(x, y, x, y + h);
-      if (!c.n) { font('normal', 8); doc.setTextColor(150); doc.text('-', x + cw / 2, y + h / 2 + 3, { align: 'center' }); doc.setTextColor(0); return; }
-      if (c.v == null) { font('normal', 7); doc.setTextColor(110); doc.text('N/A', x + cw / 2, y + h / 2 + 3, { align: 'center' }); doc.setTextColor(0); return; }
-      const n = nivel(c.v); doc.setFillColor(...rgb(LV[n.k + 'Bg'])); doc.rect(x + 0.4, y + 0.4, cw - 0.8, h - 0.8, 'F');
-      font('bold', 7.5); doc.setTextColor(...rgb(LV[n.k])); doc.text(pc(c.v) + (c.n > 1 ? '*' : ''), x + cw / 2, y + h / 2 + 3, { align: 'center' }); doc.setTextColor(0);
+    doc.setDrawColor(215); doc.setLineWidth(0.4); doc.line(M, y + h, M + W, y + h);
+    font('normal', 8); L.forEach((l, i) => doc.text(l, M + 6, y + h / 2 - (L.length - 1) * 4.75 + 3 + i * 9.5));
+    cols.forEach((mi, j) => {
+      const c = d.mapa[pi][mi], x = M + c0 + j * cw;
+      if (c.v == null) { font('normal', 7.5); doc.setTextColor(120); doc.text('N/A', x + cw / 2, y + h / 2 + 3, { align: 'center' }); doc.setTextColor(0); return; }
+      const n = nivel(c.v); doc.setFillColor(...rgb(LV[n.k + 'Bg'])); doc.rect(x + 1, y + 1, cw - 2, h - 2, 'F');
+      font('bold', 8.5); doc.setTextColor(...rgb(LV[n.k])); doc.text(pc(c.v) + (c.n > 1 ? '*' : ''), x + cw / 2, y + h / 2 + 3, { align: 'center' }); doc.setTextColor(0);
     });
     y += h;
   });
-  font('normal', 7.5); doc.setTextColor(90); y += 11; doc.text(pdfTxt('- sin inspección ese mes · N/A: todas las medidas del programa fueron N/A · *: promedio de 2 o más inspecciones en el mes.'), M, y); doc.setTextColor(0); y += 18;
-  // Ranking
-  need(40);
-  font('bold', 11); doc.text(pdfTxt('Programas, del menor al mayor cumplimiento (promedio del período)'), M, y); y += 10;
-  d.ranking.forEach(r => {
-    font('normal', 7.5); const L = doc.splitTextToSize(pdfTxt(r.nombre), 300); const h = Math.max(15, L.length * 8.6 + 5);
-    need(h);
-    L.forEach((l, i) => doc.text(l, M, y + 10 + i * 8.6));
-    const bx = M + 310, bw = 300;
-    doc.setFillColor(236, 238, 243); doc.rect(bx, y + 3, bw, 8, 'F');
-    if (r.v != null) { const n = nivel(r.v); doc.setFillColor(...rgb(LV[n.k])); doc.rect(bx, y + 3, Math.max(2, bw * r.v), 8, 'F'); font('bold', 8); doc.text(pc(r.v), bx + bw + 8, y + 10); chip(r.v, bx + bw + 44, y + 10); }
-    else { font('normal', 7.5); doc.setTextColor(110); doc.text('Sin datos (N/A)', bx + bw + 8, y + 10); doc.setTextColor(0); }
-    y += h;
-  });
-  // Recurrentes
-  y += 10; need(50);
-  font('bold', 11); doc.text(pdfTxt('Medidas recurrentes (“No” en 2 o más inspecciones)'), M, y); y += 6;
-  if (!d.rec.length) { font('normal', 9); y += 12; doc.text(pdfTxt('No hay medidas recurrentes en el período.'), M, y); }
-  else {
-    const cols = [[0, 280, 'Medida'], [280, 60, 'Inspecciones'], [340, 90, 'Consecutivo'], [430, W - 430, 'Detalle (inspección: frentes)']];
-    const recHead = () => { doc.setFillColor(217, 225, 242); doc.rect(M, y, W, 15, 'F'); font('bold', 7.5); cols.forEach(([x, w, t]) => doc.text(pdfTxt(t), M + x + 4, y + 10.5)); y += 15; };
-    recHead();
-    d.rec.forEach(r => {
-      font('normal', 7.2);
-      const a = doc.splitTextToSize(pdfTxt(`${r.m.prog} · medida ${r.m.num}: ${r.m.texto}`), 272);
-      const b = doc.splitTextToSize(pdfTxt(r.occ.map(o => `${o.lbl}: ${o.fs.join(', ')}`).join(' · ')), W - 438);
-      const h = Math.max(a.length, b.length) * 8.6 + 6;
-      if (y + h > BOT) { nueva(); recHead(); }
-      doc.setDrawColor(215); doc.setLineWidth(0.4); doc.rect(M, y, W, h, 'S');
-      font('normal', 7.2); a.forEach((l, i) => doc.text(l, M + 4, y + 10 + i * 8.6)); b.forEach((l, i) => doc.text(l, M + 434, y + 10 + i * 8.6));
-      font('bold', 8); doc.text(String(r.veces), M + 310, y + 10, { align: 'center' });
-      if (r.racha >= 2) { doc.setTextColor(...rgb(LV.bad)); doc.text(pdfTxt(`Sí (× ${r.racha})${r.ultimaSigue ? ', en la última' : ''}`), M + 344, y + 10); doc.setTextColor(0); }
-      else { font('normal', 8); doc.text('No', M + 344, y + 10); }
-      y += h;
-    });
-  }
   const n = doc.getNumberOfPages();
-  for (let i = 1; i <= n; i++) { doc.setPage(i); font('normal', 8); doc.setTextColor(90); doc.text(pdfTxt(`Página ${i} de ${n} – Vigía · Indicadores ${p.nombre}`), PW / 2, PH - 18, { align: 'center' }); doc.setTextColor(0); }
+  for (let i = 1; i <= n; i++) { doc.setPage(i); font('normal', 8); doc.setTextColor(110); doc.text(pdfTxt(`Página ${i} de ${n} – Vigía · Indicadores ${p.nombre}`), PW / 2, PH - 18, { align: 'center' }); doc.setTextColor(0); }
   return doc;
 }
 
